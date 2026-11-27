@@ -33,38 +33,101 @@ LANGUAGES = {"bo": "Tibetan", "sa": "Sanskrit", "zh": "Chinese"}
 MAX_DIFFERENCES_SHOWN = 3000
 
 
+class CompletenessWeigher:
+    """
+    Lowers the score of a reading much shorter than the longest one in its row, i.e.
+    where an edition misses text. Pydurma glues the rows where an edition has a gap,
+    so a single edition that skips a passage (a line missed by an OCR) gets one short
+    reading against long ones that, being long, often all differ a little: without
+    this, the short reading can win and the passage disappear from the merged text.
+    It is relative (a percentage), so when most editions lack the passage they still win.
+    """
+    relative = True
+
+    def __init__(self, weight_short: int = 70):
+        self.weight_short = weight_short
+
+    @staticmethod
+    def length(token) -> int:
+        text = token[3] if token is not None and token[3] else ""
+        return sum(1 for c in text if unicodedata.category(c)[0] in "LM")
+
+    def prepare(self, token_matrix):   # hook called by newer Pydurma versions
+        pass
+
+    def weigh(self, column):
+        lengths = [self.length(t) for t in column]
+        longest = max(lengths)
+        if longest < 4:   # single syllables / characters: nothing to say
+            return [100] * len(column)
+        return [self.weight_short if length < 0.5 * longest else 100 for length in lengths]
+
+
+def tibetan_validity_weigher():
+    """
+    Pydurma's ValidBoTokenWeigher checks a reading as one syllable, so a glued
+    multi-syllable reading always looks invalid. This one checks each syllable.
+    """
+    from Pydurma.weighers.token_weigher_valid_bo import ValidBoTokenWeigher, VAL_BO_RE, HAS_TIB_LETTERS
+
+    class ValidBoSyllablesWeigher(ValidBoTokenWeigher):
+        def weigh(self, column):
+            weights = []
+            for t in column:
+                if t is None:
+                    weights.append(self.weight_gap)
+                    continue
+                syllables = [s for s in re.split(r"[\s\u0f0b-\u0f14\u0fd2]+", t[3]) if HAS_TIB_LETTERS.search(s)]
+                if not syllables:
+                    weights.append(self.weight_nontibetan)
+                elif all(VAL_BO_RE.fullmatch(s) for s in syllables):
+                    weights.append(100)
+                else:
+                    weights.append(self.weight_invalid)
+            return weights
+
+    return ValidBoSyllablesWeigher()
+
+
 def weighted_matrix(lang: str, texts: List[str], options: Dict):
-    """Returns the weighted matrix and the normalizer (which says what counts as the same reading)."""
-    validity = options.get("validity", True)
-    if lang == "zh":
-        from Pydurma.zh import collate_chinese
-        from Pydurma.zh.normalizer_zh import ChineseNormalizer
-        normalizer = ChineseNormalizer(opencc_configs=options.get("opencc_configs", ["hk2t", "tw2t"]),
-                                       extra_variants=options.get("extra_variants"))
-        return collate_chinese(texts, normalizer=normalizer, validity_weigher=validity,
-                               rare_characters=options.get("rare_characters", False)), normalizer
-    if lang == "sa":
-        from Pydurma.sa import collate_sanskrit
-        from Pydurma.sa.normalizer_sa import SanskritNormalizer
-        normalizer = SanskritNormalizer(normalize_b_v=options.get("b_v", False))
-        return collate_sanskrit(texts, normalizer=normalizer, validity_weigher=validity), normalizer
-    if lang == "bo":
-        from Pydurma.bo.normalizer_bo import TibetanNormalizer
-        normalizer = TibetanNormalizer()
-        return collate_tibetan(texts, normalizer, validity), normalizer
-    raise ValueError(f"unknown language: {lang}")
-
-
-def collate_tibetan(texts: List[str], normalizer, validity: bool):
-    """The same steps as collate_chinese / collate_sanskrit, with the Tibetan classes."""
+    """
+    Tokenizes, aligns and weighs the editions, the same steps as Pydurma's
+    collate_chinese / collate_sanskrit, with two additions for the page: the
+    Tibetan validity is checked syllable by syllable, and CompletenessWeigher keeps
+    one edition missing a passage from removing it. Returns the weighted matrix and
+    the normalizer (which says what counts as the same reading).
+    """
     from Pydurma.aligners.fdmp import FDMPaligner
-    from Pydurma.bo.tokenizer_bo import TibetanTokenizer
     from Pydurma.encoder import Encoder
     from Pydurma.weighers.matrix_weigher import TokenMatrixWeigher
     from Pydurma.weighers.token_weigher_normalized_count import NormalizedTokenCountWeigher
-    from Pydurma.weighers.token_weigher_valid_bo import ValidBoTokenWeigher
 
-    tokenizer = TibetanTokenizer(Encoder(), normalizer)
+    validity = options.get("validity", True)
+    if lang == "zh":
+        from Pydurma.zh.normalizer_zh import ChineseNormalizer
+        from Pydurma.zh.tokenizer_zh import ChineseTokenizer
+        from Pydurma.weighers.token_weigher_valid_zh import ValidZhTokenWeigher
+        normalizer = ChineseNormalizer(opencc_configs=options.get("opencc_configs", ["hk2t", "tw2t"]),
+                                       extra_variants=options.get("extra_variants"))
+        tokenizer = ChineseTokenizer(Encoder(), normalizer)
+        validity_weigher = (ValidZhTokenWeigher.from_texts(texts, normalizer) if options.get("rare_characters")
+                            else ValidZhTokenWeigher(normalizer))
+    elif lang == "sa":
+        from Pydurma.sa.normalizer_sa import SanskritNormalizer
+        from Pydurma.sa.tokenizer_sa import SanskritTokenizer
+        from Pydurma.weighers.token_weigher_valid_sa import ValidSaTokenWeigher
+        normalizer = SanskritNormalizer(normalize_b_v=options.get("b_v", False))
+        tokenizer = SanskritTokenizer(Encoder(), normalizer)
+        validity_weigher = ValidSaTokenWeigher(normalizer)
+    elif lang == "bo":
+        from Pydurma.bo.normalizer_bo import TibetanNormalizer
+        from Pydurma.bo.tokenizer_bo import TibetanTokenizer
+        normalizer = TibetanNormalizer()
+        tokenizer = TibetanTokenizer(Encoder(), normalizer)
+        validity_weigher = tibetan_validity_weigher()
+    else:
+        raise ValueError(f"unknown language: {lang}")
+
     token_strings, token_lists = [], []
     for text in texts:
         token_string, token_list = tokenizer.tokenize(text)
@@ -74,8 +137,9 @@ def collate_tibetan(texts: List[str], normalizer, validity: bool):
     matrix_weigher = TokenMatrixWeigher()
     matrix_weigher.add_weigher(NormalizedTokenCountWeigher(normalizer), 1)
     if validity:
-        matrix_weigher.add_weigher(ValidBoTokenWeigher(), 1)
-    return matrix_weigher.get_weight_matrix(matrix)
+        matrix_weigher.add_weigher(validity_weigher, 1)
+    matrix_weigher.add_weigher(CompletenessWeigher(), 1)
+    return matrix_weigher.get_weight_matrix(matrix), normalizer
 
 
 def clean_name(name: str, i: int) -> str:
@@ -92,6 +156,12 @@ LATIN_RE = re.compile(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]")
 # when an edition uses Japanese forms)
 JAPANESE_EXTRA_VARIANTS = {"舎": "舍", "倶": "俱"}
 
+# Japanese forms (shinjitai) that are not used in Chinese, neither traditional nor simplified
+# (国, 声, 弥... are left out: they are also simplified Chinese). OpenCC's jp2t table can't be
+# used to detect them: it also turns ordinary Chinese characters into old forms (為 -> 爲).
+JAPANESE_ONLY_FORMS = set("仏経釈薬覚摂浄斎総楽対帰応恵悪歩霊鉄戦単巻観権歓稲円満発図囲売読続実辺闘気黒"
+                          "証険験剣検駅訳択沢黙塩伝転軽徳舎倶")
+
 
 def chinese_settings(texts: List[str], names: List[str]):
     """
@@ -103,7 +173,7 @@ def chinese_settings(texts: List[str], names: List[str]):
     Returns the OpenCC configs and notes explaining what was done.
     """
     import opencc
-    to_simplified, to_traditional, from_japanese = (opencc.OpenCC(c) for c in ("t2s", "s2t", "jp2t"))
+    to_simplified, to_traditional = opencc.OpenCC("t2s"), opencc.OpenCC("s2t")
     kinds, japanese = {}, []
     for name, text in zip(names, texts):
         chars = [c for c in text if "\u4e00" <= c <= "\u9fff"]
@@ -113,8 +183,7 @@ def chinese_settings(texts: List[str], names: List[str]):
             kinds[name] = "simplified"
         elif traditional >= 3 and traditional > 3 * simplified:
             kinds[name] = "traditional"
-        # Japanese forms: changed by jp2t, but not simplified Chinese forms (国 is both)
-        if sum(1 for c in chars if from_japanese.convert(c) != c and to_traditional.convert(c) == c) >= 3:
+        if sum(1 for c in chars if c in JAPANESE_ONLY_FORMS) >= 3:
             japanese.append(name)
     configs, notes = (["jp2t"] if japanese else []), []
     if japanese:
@@ -186,9 +255,22 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
             options["extra_variants"] = {**DEFAULT_EXTRA_VARIANTS, **JAPANESE_EXTRA_VARIANTS}
     matrix, normalizer = weighted_matrix(lang, texts, options)
 
-    def spelling_only(row) -> bool:
-        """the readings differ, but are the same after normalization (spelling, punctuation)"""
-        return len({normalizer.normalize_pre_token_comparison(cell_text(t)) for t in row}) == 1
+    def words_only(text: str) -> str:
+        # letters, marks and digits only: punctuation (，、。, daṇḍas, shad, tsheg) and spaces removed
+        return "".join(c for c in text if unicodedata.category(c)[0] in "LMN")
+
+    def kind_of_difference(row) -> str:
+        """
+        "punctuation": the words are identical, only punctuation or spacing differs (，/、, ।/॥, tsheg, line breaks)
+        "spelling": the words differ only in spelling (धर्म / धर्म्म, 衆 / 眾, vaḥ / vas)
+        "real": the readings really differ
+        """
+        words = [words_only(cell_text(t)) for t in row]
+        if len(set(words)) == 1:
+            return "punctuation"
+        if len({normalizer.normalize_pre_token_comparison(w) for w in words}) == 1:
+            return "spelling"
+        return "real"
 
     # MdSerializer and HFMLSerializer sort the version paths by name, so the names
     # must sort in the order of the editions: 000, 001...
@@ -219,18 +301,19 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
         chosen = cell_text(row[top]) if top is not None else ""
         if is_diff_token(row):
             note = md_serializer.get_footnote_text(row, chosen)
-            minor = spelling_only(row)
-            segments.append({"text": chosen, "note": note, "spelling_only": minor})
+            kind = kind_of_difference(row)
+            segments.append({"text": chosen, "note": note, "kind": kind})
             if len(differences) < MAX_DIFFERENCES_SHOWN:
                 differences.append({"row": row_index, "readings": [cell_text(t) for t in row], "chosen": top,
-                                    "spelling_only": minor})
+                                    "kind": kind})
         elif segments and segments[-1]["note"] is None:
             segments[-1]["text"] += chosen
         else:
             segments.append({"text": chosen, "note": None})
 
     n_differences = sum(1 for s in segments if s["note"] is not None)
-    n_spelling_only = sum(1 for s in segments if s.get("spelling_only"))
+    n_spelling = sum(1 for s in segments if s.get("kind") == "spelling")
+    n_punctuation = sum(1 for s in segments if s.get("kind") == "punctuation")
     return {
         "language": LANGUAGES[lang],
         "names": names,
@@ -244,7 +327,8 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
         "differences": differences,
         "n_rows": len(matrix),
         "n_differences": n_differences,
-        "n_spelling_only": n_spelling_only,
+        "n_spelling": n_spelling,
+        "n_punctuation": n_punctuation,
         "warnings": warnings,
         "notes": notes,
         "seconds": round(time.time() - start, 2),

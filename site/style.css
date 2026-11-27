@@ -221,7 +221,7 @@ input[type="checkbox"] { accent-color: var(--saffron); width: 17px; height: 17px
 .warnings li.warn::before { content: "⚠ "; color: var(--saffron); font-weight: 700; }
 .warnings li.info::before { content: "ℹ "; color: #2f6fb0; font-weight: 700; }
 .bad-encoding { color: var(--danger); font-weight: 600; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
 .stat { background: var(--paper); border-radius: 16px; padding: 14px 16px; }
 .stat strong { display: block; font: 500 2rem/1.1 var(--serif); }
 .stat span { color: var(--muted); font-size: 0.92rem; }
@@ -255,11 +255,41 @@ input[type="checkbox"] { accent-color: var(--saffron); width: 17px; height: 17px
   border-radius: 3px; cursor: pointer; padding: 0 1px;
 }
 .paper mark:hover, .paper mark:focus, .paper mark.active { background: var(--mark-strong); outline: none; }
-.note {
-  margin-top: 12px; padding: 14px 18px;
-  background: var(--rice); border-radius: 14px;
-  border-left: 4px solid var(--saffron);
+/* differences only in spelling (dotted underline) or punctuation (grey box), shown when ticked */
+.paper mark.spelling { background: transparent; border-bottom: 2px dotted #a8a29a; border-radius: 0; }
+.paper mark.punctuation { background: #ebe8e2; border-bottom: none; }
+.paper mark.spelling:hover, .paper mark.spelling:focus, .paper mark.spelling.active,
+.paper mark.punctuation:hover, .paper mark.punctuation:focus, .paper mark.punctuation.active { background: #dedad2; }
+tr.spelling td, tr.punctuation td { color: var(--muted); }
+tr.spelling td.chosen, tr.punctuation td.chosen { background: #f3f1ec; font-weight: 400; }
+.kind-tag {
+  display: inline-block; margin-left: 10px; padding: 1px 9px; vertical-align: 2px;
+  border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--muted);
 }
+.kind-tag.spelling { border: 1px dotted #a8a29a; }
+.kind-tag.punctuation { background: #ebe8e2; }
+.switches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 0.92rem; color: var(--muted); }
+.switches-label { font-weight: 600; }
+.switches .switch { margin: 0; }
+.key { padding: 0 3px; color: var(--ink); }
+.key.spelling { border-bottom: 2px dotted #a8a29a; }
+.key.punctuation { background: #ebe8e2; border-radius: 3px; }
+.panel { position: relative; }
+.note {
+  position: absolute; z-index: 10;
+  width: min(460px, calc(100% - 16px));
+  padding: 14px 40px 14px 18px;
+  background: var(--page);
+  border: 1px solid var(--line); border-left: 4px solid var(--saffron);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(34, 34, 34, 0.16);
+}
+.note-close {
+  position: absolute; top: 8px; right: 8px;
+  width: 28px; height: 28px; border: none; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 0.95rem;
+}
+.note-close:hover { background: var(--rice); color: var(--ink); }
 .note .kept { margin: 0 0 6px; font-weight: 600; }
 .note ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .note li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -283,7 +313,7 @@ td.row-num { color: var(--muted); font-family: var(--sans); font-variant-numeric
   .tiles { grid-template-columns: 1fr; }
   .tile-body { grid-auto-flow: column; justify-content: start; align-items: center; gap: 14px; }
   .tile-script { font-size: 1.35rem; }
-  .stats { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; }
   .main { padding-top: 16px; }
   .link { display: none; }
 }

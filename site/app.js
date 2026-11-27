@@ -5,9 +5,9 @@ const DOCX_URL = "https://cdn.jsdelivr.net/npm/docx@9.15.1/+esm";
 const JSZIP_URL = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
 
 const HINTS = {
-  bo: "Tibetan script (Unicode). Compared syllable by syllable; punctuation and tsheg differences are ignored when voting.",
-  sa: "Devanagari or IAST (use the same script for all editions). Compared akṣara by akṣara; spelling differences like anusvāra / nasal, र्म / र्म्म or visarga / s are ignored.",
-  zh: "Compared character by character; variant forms (為 / 爲, 衆 / 眾) and punctuation are ignored when voting, and so are simplified / traditional and Japanese forms when the editions mix them (detected automatically). The merged text keeps each edition's own characters.",
+  bo: "Tibetan script. Compared syllable by syllable; punctuation and tsheg are ignored.",
+  sa: "Devanagari or IAST. Compared akṣara by akṣara; spelling variants (anusvāra, र्म्म, visarga) are ignored.",
+  zh: "Compared character by character; variant forms (衆 / 眾), punctuation and simplified / traditional are ignored.",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -140,6 +140,33 @@ function decodeText(bytes) {
   }
 }
 const stem = (name) => name.split("/").pop().replace(/\.[^.]+$/, "");
+const isTextOrZip = (name) => /\.(txt|zip)$/i.test(name) && !/(^|\/)(__MACOSX|\.)/.test(name);
+
+// files inside a dropped folder (and its subfolders), as File objects with their path
+async function filesInEntry(entry) {
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    return [{ file, path: entry.fullPath }];
+  }
+  const reader = entry.createReader();
+  const children = [];
+  for (;;) {   // readEntries returns the entries in batches
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!batch.length) break;
+    children.push(...batch);
+  }
+  return (await Promise.all(children.map(filesInEntry))).flat();
+}
+
+// a folder (dropped or chosen): its .txt and .zip files, in path order
+async function addFolderFiles(items) {
+  const files = items.filter(({ path }) => isTextOrZip(path)).sort((a, b) => a.path.localeCompare(b.path));
+  if (!files.length) {
+    alert("No .txt or .zip files in this folder.");
+    return;
+  }
+  await addFiles(files.map(({ file }) => file));
+}
 // text files, or .zip files of text files (each .txt in the zip is one edition, in name order)
 async function addFiles(files) {
   for (const file of files) {
@@ -234,6 +261,10 @@ $("file-input").addEventListener("change", async (event) => {
   await addFiles([...event.target.files]);
   event.target.value = "";
 });
+$("folder-input").addEventListener("change", async (event) => {
+  await addFolderFiles([...event.target.files].map((file) => ({ file, path: file.webkitRelativePath || file.name })));
+  event.target.value = "";
+});
 
 // the empty drop area also opens the file chooser when clicked (or with Enter / Space)
 $("editions-empty").addEventListener("click", () => $("file-input").click());
@@ -254,7 +285,13 @@ dropzone.addEventListener("dragleave", (event) => {
 dropzone.addEventListener("drop", async (event) => {
   event.preventDefault();
   dropzone.classList.remove("dragging");
-  await addFiles([...event.dataTransfer.files].sort((a, b) => a.name.localeCompare(b.name)));
+  // folders are opened (with their subfolders); plain files are added as they are
+  const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry && item.webkitGetAsEntry()).filter(Boolean);
+  if (entries.some((entry) => entry.isDirectory)) {
+    await addFolderFiles((await Promise.all(entries.map(filesInEntry))).flat());
+  } else {
+    await addFiles([...event.dataTransfer.files].sort((a, b) => a.name.localeCompare(b.name)));
+  }
 });
 
 function showPasteForm(show) {
@@ -331,12 +368,13 @@ function showResult(scroll) {
     div.append(strong, span);
     return div;
   };
-  const real = result.n_differences - result.n_spelling_only;
-  const minor = result.n_spelling_only;
+  const real = result.n_differences - result.n_spelling - result.n_punctuation;
+  const plural = (n, one, many) => (n === 1 ? one : many);
   $("stats").replaceChildren(
     stat(result.names.length, `${result.language} editions: ${result.names.join(", ")}`),
-    stat(real, real === 1 ? "place where the readings really differ" : "places where the readings really differ", true),
-    stat(minor, minor === 1 ? "difference only in spelling or punctuation" : "differences only in spelling or punctuation"),
+    stat(real, plural(real, "place where the readings really differ", "places where the readings really differ"), true),
+    stat(result.n_spelling, plural(result.n_spelling, "difference only in spelling", "differences only in spelling")),
+    stat(result.n_punctuation, plural(result.n_punctuation, "difference only in punctuation or spacing", "differences only in punctuation or spacing")),
   );
   // what the page did automatically (notes) and what to check (warnings)
   const item = (text, kind) => {
@@ -355,8 +393,8 @@ function showResult(scroll) {
 
 function renderResult() {
   const result = ws().result;
-  const showMinor = $("show-spelling").checked;
-  const shownSegment = (s) => s.note && (showMinor || !s.spelling_only);
+  const show = { real: true, spelling: $("show-spelling").checked, punctuation: $("show-punctuation").checked };
+  const shownSegment = (s) => s.note && show[s.kind];
 
   // merged text, with a mark at each difference
   const merged = $("merged");
@@ -367,6 +405,7 @@ function renderResult() {
       return;
     }
     const mark = document.createElement("mark");
+    if (segment.kind !== "real") mark.className = segment.kind;
     mark.textContent = segment.text || "∅";
     mark.tabIndex = 0;
     mark.dataset.i = i;
@@ -385,9 +424,10 @@ function renderResult() {
     head.append(th);
   }
   const body = table.createTBody();
-  const rows = result.differences.filter((d) => showMinor || !d.spelling_only);
+  const rows = result.differences.filter((d) => show[d.kind]);
   for (const d of rows) {
     const tr = body.insertRow();
+    if (d.kind !== "real") tr.className = d.kind;
     const num = tr.insertCell();
     num.textContent = d.row + 1;
     num.className = "row-num";
@@ -403,7 +443,9 @@ function renderResult() {
     ? `Only the first ${result.differences.length.toLocaleString()} differences are listed here (all of them are in the exports). `
     : "") + (rows.length ? "Highlighted: the reading kept in the merged text." : "No differences to show.");
 }
-$("show-spelling").addEventListener("change", () => { if (ws().result) renderResult(); });
+for (const id of ["show-spelling", "show-punctuation"]) {
+  $(id).addEventListener("change", () => { if (ws().result) renderResult(); });
+}
 
 function showNote(mark) {
   for (const m of document.querySelectorAll("#merged mark.active")) m.classList.remove("active");
@@ -424,6 +466,12 @@ function showNote(mark) {
   const title = document.createElement("p");
   title.className = "kept";
   title.append("Kept in the merged text: ", reading(kept));
+  if (segment.kind !== "real") {
+    const tag = document.createElement("span");
+    tag.className = `kind-tag ${segment.kind}`;
+    tag.textContent = segment.kind === "spelling" ? "spelling only" : "punctuation only";
+    title.append(tag);
+  }
   const list = document.createElement("ul");
   for (const part of rest.split(";").map((p) => p.trim()).filter(Boolean)) {
     const li = document.createElement("li");
@@ -434,9 +482,43 @@ function showNote(mark) {
     li.append(who, reading(text.join(":")));
     list.append(li);
   }
-  note.append(title, list);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "note-close";
+  close.textContent = "✕";
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", hideNote);
+  note.append(close, title, list);
   note.hidden = false;
+  placeNote(mark);
 }
+
+// the note opens as a small card right below the selected highlight (or above it,
+// if there is no room below), inside the result panel
+function placeNote(mark) {
+  const note = $("note");
+  const panel = $("panel-text").getBoundingClientRect();
+  const rect = mark.getBoundingClientRect();
+  const width = note.offsetWidth;
+  const left = Math.max(8, Math.min(rect.left - panel.left, panel.width - width - 8));
+  let top = rect.bottom - panel.top + 8;
+  if (rect.bottom + note.offsetHeight + 16 > window.innerHeight && rect.top - note.offsetHeight - 16 > 0) {
+    top = rect.top - panel.top - note.offsetHeight - 8;
+  }
+  note.style.left = `${left}px`;
+  note.style.top = `${top}px`;
+}
+
+function hideNote() {
+  $("note").hidden = true;
+  for (const m of document.querySelectorAll("#merged mark.active")) m.classList.remove("active");
+}
+document.addEventListener("click", (event) => {
+  if (!$("note").hidden && !event.target.closest("#note") && event.target.tagName !== "MARK") hideNote();
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("note").hidden) hideNote(); });
+$("merged").addEventListener("scroll", () => { if (!$("note").hidden) hideNote(); });
+window.addEventListener("resize", () => { if (!$("note").hidden) hideNote(); });
 
 $("merged").addEventListener("click", (e) => { if (e.target.tagName === "MARK") showNote(e.target); });
 $("merged").addEventListener("keydown", (e) => {

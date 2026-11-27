@@ -68,15 +68,19 @@
     <div class="content">
     <section class="card dropzone area-editions" id="editions-card" aria-labelledby="step-editions">
       <h2 id="step-editions"><span class="num">2</span>Add the editions</h2>
-      <p class="hint">Add as many editions of the same text as you have (2 or more): plain-text files (or a .zip of them), or pasted text. With 3 or more, the majority picks the right reading; with 2, use the differences to check them by hand. Put the most reliable edition first: it is the base, kept when the editions are split evenly. Your texts stay on your computer: nothing is uploaded.</p>
+      <p class="hint">Add as many editions of the same text as you have (2 or more): plain-text files, a folder or a .zip of them, or pasted text. With 3 or more, the majority picks the right reading; with 2, use the differences to check them by hand. Put the most reliable edition first: it is the base, kept when the editions are split evenly. Your texts stay on your computer: nothing is uploaded.</p>
       <ol class="editions" id="editions"></ol>
       <div class="empty" id="editions-empty" role="button" tabindex="0" aria-label="Choose text files or a .zip">
-        <p><strong>Drop text files or a .zip here</strong>, or click to choose them.</p>
+        <p><strong>Drop text files, a folder or a .zip here</strong>, or click to choose files.</p>
       </div>
       <div class="actions">
         <label class="button primary">
           <input type="file" id="file-input" accept=".txt,.zip,text/plain,application/zip" multiple hidden>
           Add files
+        </label>
+        <label class="button">
+          <input type="file" id="folder-input" webkitdirectory multiple hidden>
+          Add a folder
         </label>
         <button type="button" class="button" id="paste-toggle" aria-expanded="false">Paste an edition</button>
         <button type="button" class="button link-button" id="example">Try an example</button>
@@ -111,7 +115,11 @@
           <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true">Merged text</button>
           <button type="button" role="tab" id="tab-diff" aria-controls="panel-diff" aria-selected="false">Differences</button>
         </div>
-        <label class="switch"><input type="checkbox" id="show-spelling"> Show spelling and punctuation differences too</label>
+        <div class="switches">
+          <span class="switches-label">Also show</span>
+          <label class="switch"><input type="checkbox" id="show-spelling"> <span class="key spelling">spelling</span> differences</label>
+          <label class="switch"><input type="checkbox" id="show-punctuation"> <span class="key punctuation">punctuation</span> differences</label>
+        </div>
       </div>
       <div class="panel" role="tabpanel" id="panel-text" aria-labelledby="tab-text">
         <p class="hint">Highlighted: places where the editions differ. Select one to see what each edition has.</p>
@@ -122,7 +130,7 @@
         <p class="hint" id="diff-hint"></p>
         <div class="table-wrap"><table id="diff-table"></table></div>
       </div>
-      <p class="hint small-print">The downloads always include every difference, spelling and punctuation too (they come from Pydurma's serializers).</p>
+      <p class="hint small-print">The downloads always include every difference, spelling and punctuation ones too (they come from Pydurma's serializers).</p>
     </section>
     </div>
   </main>

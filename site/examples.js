@@ -8,9 +8,9 @@ export const EXAMPLES = {
     { name: "OCR", text: "བདེ་གཤེགས་ཆོས་ཀྱི་སྐུ་མངའ་སྲས་བཅས་དང་། །ཕྱག་འོས་ཀུན་ལའང་གུས་བར་ཕྱག་འཚལ་ཏེ། །བདེ་གཤེགས་སྲས་ཀྱི་སྡོམ་ལ་འཇུག་པ་ནི། །ལུང་བཞིན་མདོར་བསྡུས་ནམ་ནི་བརྗོད་པར་བྱ། །" },
   ],
   sa: [
-    { name: "Edition A", text: "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ |\nmāmakāḥ pāṇḍavāś caiva kim akurvata sañjaya ||" },
-    { name: "Edition B", text: "dharmmakṣetre kurukṣetre samāgatā yuyutsavaḥ |\nmāmakāḥ pāṇḍavāś caiva kim akurvata saṃjaya ||" },
-    { name: "OCR", text: "dhkarmakṣetre kurukṣetre samavetā yuyutsavas\nmāmakāḥ pāṇḍavāś caiva kim akurvata sajjaya ||" },
+    { name: "Edition A", text: "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः ।\nमामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय ॥" },
+    { name: "Edition B", text: "धर्म्मक्षेत्रे कुरुक्षेत्रे समागता युयुत्सवः ।\nमामकाः पाण्डवाश्चैव किमकुर्वत संजय ॥" },
+    { name: "OCR", text: "ध्कर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवस्\nमामकाः पाण्डबाश्चैव किमकुर्वत सज्जय ॥" },
   ],
   zh: [
     { name: "Edition A", text: "如是我聞：一時，佛在舍衛國祇樹給孤獨園，與大比丘衆千二百五十人俱。" },
