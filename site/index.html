@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pydurma</title>
+  <meta name="description" content="Merge several editions or OCR outputs of a Tibetan, Sanskrit or Chinese text into one text, with Pydurma.">
+  <meta name="theme-color" content="#fffaf2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jomolhari&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&family=Martel:wght@400;600&family=Noto+Serif+TC:wght@400;600&family=Noto+Serif+Tibetan:wght@400..700&family=Source+Sans+3:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e94043'/%3E%3Cpath d='M9 11h14M9 16h14M9 21h9' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script type="module" src="app.js"></script>
+</head>
+<body data-lang="bo">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#e94043"/><path d="M9 11h14M9 16h14M9 21h9" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>
+        Pydurma
+      </a>
+      <div class="topbar-right">
+        <span class="engine" id="engine-status" role="status">Starting…</span>
+        <a class="link" href="https://github.com/WeBuddhist/Pydurma">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main layout">
+    <aside class="side">
+    <section class="card area-lang" aria-labelledby="step-language">
+      <h2 id="step-language"><span class="num">1</span>Choose the language</h2>
+      <div class="tiles" role="radiogroup" aria-label="Language">
+        <label class="tile">
+          <input type="radio" name="lang" value="bo" checked>
+          <span class="tile-body"><span class="tile-script bo">བོད་ཡིག</span><span class="tile-name">Tibetan</span></span>
+        </label>
+        <label class="tile">
+          <input type="radio" name="lang" value="sa">
+          <span class="tile-body"><span class="tile-script sa">संस्कृतम्</span><span class="tile-name">Sanskrit</span></span>
+        </label>
+        <label class="tile">
+          <input type="radio" name="lang" value="zh">
+          <span class="tile-body"><span class="tile-script zh">中文</span><span class="tile-name">Chinese</span></span>
+        </label>
+      </div>
+      <p class="hint" id="lang-hint"></p>
+      <details class="options">
+        <summary>Options</summary>
+        <div class="option-list">
+          <label><input type="checkbox" id="opt-validity" checked> Lower the score of readings that look like OCR errors</label>
+          <label data-lang="sa"><input type="checkbox" id="opt-bv"> Treat b and v as the same letter (Bengali, Nepalese, Maithili manuscripts)</label>
+          <label data-lang="zh"><input type="checkbox" id="opt-rare" checked> Lower the score of characters that appear only once in all the editions</label>
+          <label data-lang="zh"><input type="checkbox" id="opt-japanese"> Count Japanese forms as the same character (仏 = 佛)</label>
+          <label data-lang="zh"><input type="checkbox" id="opt-mixed"> The editions mix simplified and traditional characters</label>
+        </div>
+      </details>
+    </section>
+
+    <section class="card merge-card area-merge" aria-labelledby="step-merge">
+      <h2 id="step-merge"><span class="num">3</span>Merge</h2>
+      <div class="actions">
+        <button type="button" class="button primary large" id="run" disabled>Merge the editions <span aria-hidden="true">→</span></button>
+        <span class="run-status" id="run-status" role="status"></span>
+      </div>
+    </section>
+    </aside>
+
+    <div class="content">
+    <section class="card dropzone area-editions" id="editions-card" aria-labelledby="step-editions">
+      <h2 id="step-editions"><span class="num">2</span>Add the editions</h2>
+      <p class="hint">Add as many editions of the same text as you have (2 or more): plain-text files (or a .zip of them), or pasted text. With 3 or more, the majority picks the right reading; with 2, use the differences to check them by hand. Put the most reliable edition first: it is the base, kept when the editions are split evenly. Your texts stay on your computer: nothing is uploaded.</p>
+      <ol class="editions" id="editions"></ol>
+      <div class="empty" id="editions-empty">
+        <p><strong>Drop text files or a .zip here</strong>, or use the buttons below.</p>
+      </div>
+      <div class="actions">
+        <label class="button primary">
+          <input type="file" id="file-input" accept=".txt,.zip,text/plain,application/zip" multiple hidden>
+          Add files
+        </label>
+        <button type="button" class="button" id="paste-toggle" aria-expanded="false">Paste an edition</button>
+        <button type="button" class="button link-button" id="example">Try an example</button>
+        <button type="button" class="button link-button muted" id="clear">Remove all</button>
+      </div>
+      <form class="paste" id="paste-form" hidden>
+        <label>Name <input type="text" id="paste-name" placeholder="e.g. Derge"></label>
+        <label>Text <textarea id="paste-text" rows="6" required></textarea></label>
+        <div class="actions">
+          <button type="submit" class="button primary">Add this edition</button>
+          <button type="button" class="button" id="paste-cancel">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card results area-results" id="results" hidden aria-labelledby="results-title">
+      <h2 id="results-title">Result</h2>
+      <ul class="warnings" id="warnings" hidden></ul>
+      <div class="stats" id="stats"></div>
+      <div class="export">
+        <span class="export-label">Download</span>
+        <button type="button" class="button small" data-export="txt">Plain text</button>
+        <button type="button" class="button small" data-export="md">Markdown with notes</button>
+        <button type="button" class="button small" data-export="docx">Word with notes</button>
+        <button type="button" class="button small" data-export="csv">Alignment table (CSV)</button>
+        <button type="button" class="button small" data-export="hfml">HFML</button>
+        <button type="button" class="button small" data-export="tei" title="Critical apparatus in TEI XML">TEI XML</button>
+        <button type="button" class="button small" data-export="collatex" title="The whole alignment, for OPEN-be and other collation tools">CollateX JSON (OPEN-be)</button>
+      </div>
+      <div class="result-bar">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true">Merged text</button>
+          <button type="button" role="tab" id="tab-diff" aria-controls="panel-diff" aria-selected="false">Differences</button>
+        </div>
+        <label class="switch"><input type="checkbox" id="show-spelling"> Show spelling and punctuation differences too</label>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-text" aria-labelledby="tab-text">
+        <p class="hint">Highlighted: places where the editions differ. Select one to see what each edition has.</p>
+        <div class="paper text" id="merged"></div>
+        <aside class="note" id="note" hidden></aside>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-diff" aria-labelledby="tab-diff" hidden>
+        <p class="hint" id="diff-hint"></p>
+        <div class="table-wrap"><table id="diff-table"></table></div>
+      </div>
+      <p class="hint small-print">The downloads always include every difference, spelling and punctuation too (they come from Pydurma's serializers).</p>
+    </section>
+    </div>
+  </main>
+
+</body>
+</html>
