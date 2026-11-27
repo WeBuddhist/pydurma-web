@@ -237,6 +237,12 @@ $("file-input").addEventListener("change", async (event) => {
   event.target.value = "";
 });
 
+// the empty drop area also opens the file chooser when clicked (or with Enter / Space)
+$("editions-empty").addEventListener("click", () => $("file-input").click());
+$("editions-empty").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("file-input").click(); }
+});
+
 // drag and drop text files onto the editions card
 const dropzone = $("editions-card");
 dropzone.addEventListener("dragover", (event) => {
