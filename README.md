@@ -6,7 +6,7 @@ A web page to merge several editions (or OCR outputs) of a **Tibetan, Sanskrit o
 
 1. **Choose the language** (each language keeps its own editions and result) and its options.
 2. **Add the editions:** text files (UTF-8, or GB18030 / Big5 / UTF-16, converted automatically), a .zip of text files, or pasted text. The first edition is the base: its reading is kept when the editions are split evenly.
-3. **Merge:** the merged text, with the places where the editions differ highlighted (select one to see every edition's reading), a table of the differences, and warnings when something makes the merge less reliable (an edition much shorter than the others, simplified and traditional Chinese mixed, Sanskrit editions in different scripts, only 2 editions). Differences only in spelling or punctuation can be hidden on the page.
+3. **Merge:** the merged text, with the places where the editions differ highlighted (select one to see every edition's reading), a table of the differences, and warnings when something makes the merge less reliable (an edition much shorter than the others, Sanskrit editions in different scripts, only 2 editions). For Chinese, editions mixing simplified and traditional characters or using Japanese forms (仏 for 佛) are detected and compared ignoring that difference. Differences only in spelling or punctuation can be hidden on the page.
 4. **Download**, made with Pydurma's serializers:
 
 | Button | Serializer |

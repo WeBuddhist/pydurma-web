@@ -50,10 +50,8 @@
         <summary>Options</summary>
         <div class="option-list">
           <label><input type="checkbox" id="opt-validity" checked> Lower the score of readings that look like OCR errors</label>
-          <label data-lang="sa"><input type="checkbox" id="opt-bv"> Treat b and v as the same letter (Bengali, Nepalese, Maithili manuscripts)</label>
-          <label data-lang="zh"><input type="checkbox" id="opt-rare" checked> Lower the score of characters that appear only once in all the editions</label>
-          <label data-lang="zh"><input type="checkbox" id="opt-japanese"> Count Japanese forms as the same character (仏 = 佛)</label>
-          <label data-lang="zh"><input type="checkbox" id="opt-mixed"> The editions mix simplified and traditional characters</label>
+          <label data-lang="sa"><input type="checkbox" id="opt-bv"> My manuscripts don't distinguish b and v (common in Bengali, Nepalese and Maithili manuscripts)</label>
+          <label data-lang="zh"><input type="checkbox" id="opt-rare"> Also lower the score of characters that appear only once in all the editions (can help with noisy OCR)</label>
         </div>
       </details>
     </section>

@@ -7,7 +7,7 @@ const JSZIP_URL = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
 const HINTS = {
   bo: "Tibetan script (Unicode). Compared syllable by syllable; punctuation and tsheg differences are ignored when voting.",
   sa: "Devanagari or IAST (use the same script for all editions). Compared akṣara by akṣara; spelling differences like anusvāra / nasal, र्म / र्म्म or visarga / s are ignored.",
-  zh: "Compared character by character; variant forms (為 / 爲, 衆 / 眾) and punctuation are ignored when voting, and the merged text keeps each edition's own characters.",
+  zh: "Compared character by character; variant forms (為 / 爲, 衆 / 眾) and punctuation are ignored when voting, and so are simplified / traditional and Japanese forms when the editions mix them (detected automatically). The merged text keeps each edition's own characters.",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -100,8 +100,6 @@ function options() {
     validity: $("opt-validity").checked,
     b_v: $("opt-bv").checked,
     rare_characters: $("opt-rare").checked,
-    japanese: $("opt-japanese").checked,
-    mixed_scripts: $("opt-mixed").checked,
   };
 }
 
@@ -340,13 +338,16 @@ function showResult(scroll) {
     stat(real, real === 1 ? "place where the readings really differ" : "places where the readings really differ", true),
     stat(minor, minor === 1 ? "difference only in spelling or punctuation" : "differences only in spelling or punctuation"),
   );
-  const warnings = $("warnings");
-  warnings.replaceChildren(...(result.warnings || []).map((text) => {
+  // what the page did automatically (notes) and what to check (warnings)
+  const item = (text, kind) => {
     const li = document.createElement("li");
+    li.className = kind;
     li.textContent = text;
     return li;
-  }));
-  warnings.hidden = !(result.warnings || []).length;
+  };
+  const notices = [...(result.notes || []).map((t) => item(t, "info")), ...(result.warnings || []).map((t) => item(t, "warn"))];
+  $("warnings").replaceChildren(...notices);
+  $("warnings").hidden = !notices.length;
   renderResult();
   selectTab(ws().tab);
   if (scroll) $("results").scrollIntoView({ behavior: "smooth", block: "start" });

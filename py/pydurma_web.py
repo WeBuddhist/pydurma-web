@@ -39,13 +39,10 @@ def weighted_matrix(lang: str, texts: List[str], options: Dict):
     if lang == "zh":
         from Pydurma.zh import collate_chinese
         from Pydurma.zh.normalizer_zh import ChineseNormalizer
-        if options.get("mixed_scripts"):
-            configs = ["t2s"]
-        else:
-            configs = ["hk2t", "tw2t"] + (["jp2t"] if options.get("japanese") else [])
-        normalizer = ChineseNormalizer(opencc_configs=configs)
+        normalizer = ChineseNormalizer(opencc_configs=options.get("opencc_configs", ["hk2t", "tw2t"]),
+                                       extra_variants=options.get("extra_variants"))
         return collate_chinese(texts, normalizer=normalizer, validity_weigher=validity,
-                               rare_characters=options.get("rare_characters", True)), normalizer
+                               rare_characters=options.get("rare_characters", False)), normalizer
     if lang == "sa":
         from Pydurma.sa import collate_sanskrit
         from Pydurma.sa.normalizer_sa import SanskritNormalizer
@@ -91,6 +88,52 @@ DEVANAGARI_RE = re.compile(r"[\u0900-\u097f]")
 LATIN_RE = re.compile(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]")
 
 
+# Japanese forms that OpenCC's jp2t doesn't convert (added to Pydurma's extra table
+# when an edition uses Japanese forms)
+JAPANESE_EXTRA_VARIANTS = {"舎": "舍", "倶": "俱"}
+
+
+def chinese_settings(texts: List[str], names: List[str]):
+    """
+    Chooses the OpenCC conversions from the editions themselves, instead of asking:
+    - if some editions are in simplified and others in traditional characters, they are
+      compared in simplified characters (t2s), so that the script difference isn't a variant
+    - if an edition uses Japanese character forms (仏 for 佛, 経 for 經), they count as
+      the same character (jp2t)
+    Returns the OpenCC configs and notes explaining what was done.
+    """
+    import opencc
+    to_simplified, to_traditional, from_japanese = (opencc.OpenCC(c) for c in ("t2s", "s2t", "jp2t"))
+    kinds, japanese = {}, []
+    for name, text in zip(names, texts):
+        chars = [c for c in text if "\u4e00" <= c <= "\u9fff"]
+        traditional = sum(1 for c in chars if to_simplified.convert(c) != c)
+        simplified = sum(1 for c in chars if to_traditional.convert(c) != c)
+        if simplified >= 3 and simplified > 3 * traditional:
+            kinds[name] = "simplified"
+        elif traditional >= 3 and traditional > 3 * simplified:
+            kinds[name] = "traditional"
+        # Japanese forms: changed by jp2t, but not simplified Chinese forms (国 is both)
+        if sum(1 for c in chars if from_japanese.convert(c) != c and to_traditional.convert(c) == c) >= 3:
+            japanese.append(name)
+    configs, notes = (["jp2t"] if japanese else []), []
+    if japanese:
+        notes.append(f"{', '.join(japanese)} {'uses' if len(japanese) == 1 else 'use'} Japanese character forms "
+                     "(like 仏 for 佛): they were counted as the same character.")
+    if len(set(kinds.values())) > 1:
+        # to simplified before and after the Japanese forms, as jp2t can turn a character
+        # into a traditional variant t2s doesn't know (衛 -> 衞)
+        configs = ["t2s"] + configs + (["t2s"] if japanese else [])
+        simp = ", ".join(n for n, k in kinds.items() if k == "simplified")
+        trad = ", ".join(n for n, k in kinds.items() if k == "traditional")
+        notes.append(f"Some editions are in simplified characters ({simp}) and others in traditional characters "
+                     f"({trad}): they were compared ignoring that difference. The merged text keeps each "
+                     "edition's own characters.")
+    else:
+        configs = ["hk2t", "tw2t"] + configs
+    return configs, notes
+
+
 def check_editions(lang: str, texts: List[str], names: List[str], options: Dict) -> List[str]:
     """Warnings about the editions that make the merge less reliable, shown on the page."""
     warnings = []
@@ -110,25 +153,6 @@ def check_editions(lang: str, texts: List[str], names: List[str], options: Dict)
         if longest and length < 0.7 * longest:
             warnings.append(f"“{name}” is much shorter than the longest edition ({100 * length // longest}%). "
                             "Where it is missing text, the merge is less reliable: check those places.")
-    if lang == "zh" and not options.get("mixed_scripts"):
-        import opencc
-        to_simplified, to_traditional = opencc.OpenCC("t2s"), opencc.OpenCC("s2t")
-        kinds = {}
-        for name, text in zip(names, texts):
-            chars = [c for c in text if "\u4e00" <= c <= "\u9fff"]
-            traditional = sum(1 for c in chars if to_simplified.convert(c) != c)
-            simplified = sum(1 for c in chars if to_traditional.convert(c) != c)
-            if simplified >= 3 and simplified > 3 * traditional:
-                kinds[name] = "simplified"
-            elif traditional >= 3 and traditional > 3 * simplified:
-                kinds[name] = "traditional"
-        if len(set(kinds.values())) > 1:
-            simp = ", ".join(n for n, k in kinds.items() if k == "simplified")
-            trad = ", ".join(n for n, k in kinds.items() if k == "traditional")
-            warnings.append(f"Some editions are in simplified characters ({simp}) and others in traditional "
-                            f"characters ({trad}), so their differences in script are counted as variants. "
-                            "Turn on “The editions mix simplified and traditional characters” in the options "
-                            "and merge again.")
     if lang == "sa":
         scripts = {}
         for name, text in zip(names, texts):
@@ -153,6 +177,13 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
         raise ValueError("Add 2 or more editions to merge.")
     names = [clean_name(n, i) for i, n in enumerate(names)]
     warnings = check_editions(lang, texts, names, options)
+    notes = []
+    if lang == "zh":
+        configs, notes = chinese_settings(texts, names)
+        options = {**options, "opencc_configs": configs}
+        if "jp2t" in configs:
+            from Pydurma.zh.normalizer_zh import DEFAULT_EXTRA_VARIANTS
+            options["extra_variants"] = {**DEFAULT_EXTRA_VARIANTS, **JAPANESE_EXTRA_VARIANTS}
     matrix, normalizer = weighted_matrix(lang, texts, options)
 
     def spelling_only(row) -> bool:
@@ -215,5 +246,6 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
         "n_differences": n_differences,
         "n_spelling_only": n_spelling_only,
         "warnings": warnings,
+        "notes": notes,
         "seconds": round(time.time() - start, 2),
     }
