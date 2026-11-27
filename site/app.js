@@ -1,5 +1,5 @@
 import { EXAMPLES } from "./examples.js";
-import { buildDocx } from "./docx-export.js";
+import { buildDocx, apparatusNote, siglaKey } from "./docx-export.js";
 
 const DOCX_URL = "https://cdn.jsdelivr.net/npm/docx@9.15.1/+esm";
 const JSZIP_URL = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
@@ -357,6 +357,7 @@ $("run").addEventListener("click", () => {
 
 function showResult(scroll) {
   const result = ws().result;
+  $("download-status").textContent = "";
   $("results").hidden = false;
   const stat = (value, label, highlight = false) => {
     const div = document.createElement("div");
@@ -538,6 +539,17 @@ $("tab-diff").addEventListener("click", () => selectTab("diff"));
 
 // ------------------------------------------------------------ export
 
+// after a download: the button turns green with a check for a moment, and a line says
+// which file was saved
+function confirmDownload(button, filename) {
+  const status = $("download-status");
+  status.classList.remove("error");
+  status.textContent = `✓ Saved “${filename}” in your Downloads folder.`;
+  button.classList.add("done");
+  clearTimeout(button._doneTimer);
+  button._doneTimer = setTimeout(() => button.classList.remove("done"), 2500);
+}
+
 function download(content, filename, type) {
   const blob = content instanceof Blob ? content : new Blob([content], { type: `${type};charset=utf-8` });
   const a = document.createElement("a");
@@ -547,6 +559,29 @@ function download(content, filename, type) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Word and Markdown are for reading: they follow the "Also show" boxes (real differences
+// only by default). TEI, CSV, CollateX JSON and HFML always have every difference.
+function includedInReadingExports(segment) {
+  return segment.kind === "real" ||
+    (segment.kind === "spelling" && $("show-spelling").checked) ||
+    (segment.kind === "punctuation" && $("show-punctuation").checked);
+}
+
+// Markdown with footnotes (text[^1] ... [^1]: note), the notes written like a printed
+// critical apparatus, with only the differences that are included
+function markdownFor(result, include) {
+  let body = "", notes = "", n = 0;
+  for (const segment of result.segments) {
+    body += segment.text;
+    if (segment.note && include(segment)) {
+      n += 1;
+      body += `[^${n}]`;
+      notes += `[^${n}]: ${apparatusNote(segment, result.names, { punctuation: $("show-punctuation").checked })}\n`;
+    }
+  }
+  return `**Editions:** ${siglaKey(result.names)}\n\n${body}\n\n${notes}`;
 }
 
 function baseName() {
@@ -560,24 +595,33 @@ for (const button of document.querySelectorAll("[data-export]")) {
     if (!r) return;
     const name = baseName();
     const kind = button.dataset.export;
-    if (kind === "txt") download(r.plain, `${name}.txt`, "text/plain");
-    if (kind === "md") download(r.markdown, `${name}.md`, "text/markdown");
-    if (kind === "hfml") download(r.hfml, `${name}_hfml.txt`, "text/plain");
-    if (kind === "tei") download(r.tei, `${name}.tei.xml`, "application/xml");
-    if (kind === "collatex") download(r.collatex, `${name}.json`, "application/json");
-    if (kind === "csv") download("﻿" + r.csv, `${name}.csv`, "text/csv");
+    const simple = {
+      txt: () => [r.plain, `${name}.txt`, "text/plain"],
+      md: () => [markdownFor(r, includedInReadingExports), `${name}.md`, "text/markdown"],
+      hfml: () => [r.hfml, `${name}_hfml.txt`, "text/plain"],
+      tei: () => [r.tei, `${name}.tei.xml`, "application/xml"],
+      collatex: () => [r.collatex, `${name}.json`, "application/json"],
+      csv: () => ["\uFEFF" + r.csv, `${name}.csv`, "text/csv"],
+    };
+    if (simple[kind]) {
+      const [content, filename, type] = simple[kind]();
+      download(content, filename, type);
+      confirmDownload(button, filename);
+    }
     if (kind === "docx") {
-      const label = button.textContent;
-      button.textContent = "Preparing…";
+      const status = $("download-status");
+      status.classList.remove("error");
+      status.textContent = "Preparing the Word file…";
       try {
         const docx = await import(DOCX_URL);
-        const doc = buildDocx(docx, r, `${r.language} text merged from ${r.names.length} editions`);
+        const doc = buildDocx(docx, r, `${r.language} text merged from ${r.names.length} editions`, includedInReadingExports,
+                              { punctuation: $("show-punctuation").checked });
         download(await docx.Packer.toBlob(doc), `${name}.docx`);
+        confirmDownload(button, `${name}.docx`);
       } catch (error) {
         console.error(error);
-        alert(`Could not make the Word file: ${error.message}`);
-      } finally {
-        button.textContent = label;
+        status.classList.add("error");
+        status.textContent = `Could not make the Word file: ${error.message}`;
       }
     }
   });

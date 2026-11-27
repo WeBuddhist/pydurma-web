@@ -24,8 +24,8 @@
 /* the editions' text, in a font made for the script */
 /* --scale: Tibetan glyphs are small at the same font size, so they are drawn larger */
 body[data-lang="bo"] { --text: "Jomolhari", "Noto Serif Tibetan", var(--serif); --scale: 1.3; }
-body[data-lang="sa"] { --text: "Martel", "Literata", "Noto Serif Devanagari", serif; --scale: 1; }
-body[data-lang="zh"] { --text: "Noto Serif TC", "Songti TC", "PMingLiU", var(--serif); --scale: 1.05; }
+body[data-lang="sa"] { --text: "Martel", "Literata", "Noto Serif Devanagari", "Jomolhari", "Noto Serif Tibetan", serif; --scale: 1; }
+body[data-lang="zh"] { --text: "Noto Serif TC", "Songti TC", "PMingLiU", "Jomolhari", "Noto Serif Tibetan", var(--serif); --scale: 1.05; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -226,8 +226,22 @@ input[type="checkbox"] { accent-color: var(--saffron); width: 17px; height: 17px
 .stat strong { display: block; font: 500 2rem/1.1 var(--serif); }
 .stat span { color: var(--muted); font-size: 0.92rem; }
 .stat.highlight strong { color: var(--red); }
-.export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 22px; }
-.export-label { font-weight: 600; margin-right: 4px; }
+.export {
+  display: grid; gap: 10px; margin-bottom: 22px;
+  padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+}
+.export-title { margin: 0 0 2px; font: 600 1.05rem var(--sans); }
+.export-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.export-label { font-weight: 600; font-size: 0.9rem; color: var(--muted); width: 8.5em; flex: none; }
+.button.download { gap: 6px; background: var(--page); }
+.button.download:hover { border-color: var(--ink); background: var(--page); }
+.dl-icon { width: 16px; height: 16px; flex: none; }
+.button.download .ext { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+.button.download.done { border-color: var(--ok); color: var(--ok); }
+.button.download.done .ext { color: var(--ok); }
+.download-status { margin: 2px 0 0; min-height: 1.3em; font-size: 0.9rem; color: var(--ok); }
+.download-status.error { color: var(--danger); }
+@media (max-width: 640px) { .export-label { width: 100%; } }
 
 .result-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 .tabs { display: inline-flex; gap: 4px; background: var(--rice); padding: 4px; border-radius: 999px; }

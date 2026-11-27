@@ -302,7 +302,8 @@ def run(lang: str, texts: List[str], names: List[str], options: Dict, text_id: s
         if is_diff_token(row):
             note = md_serializer.get_footnote_text(row, chosen)
             kind = kind_of_difference(row)
-            segments.append({"text": chosen, "note": note, "kind": kind})
+            segments.append({"text": chosen, "note": note, "kind": kind,
+                             "readings": [cell_text(t) for t in row], "chosen": top})
             if len(differences) < MAX_DIFFERENCES_SHOWN:
                 differences.append({"row": row_index, "readings": [cell_text(t) for t in row], "chosen": top,
                                     "kind": kind})

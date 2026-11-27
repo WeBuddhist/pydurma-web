@@ -101,14 +101,21 @@
       <ul class="warnings" id="warnings" hidden></ul>
       <div class="stats" id="stats"></div>
       <div class="export">
-        <span class="export-label">Download</span>
-        <button type="button" class="button small" data-export="txt">Plain text</button>
-        <button type="button" class="button small" data-export="md">Markdown with notes</button>
-        <button type="button" class="button small" data-export="docx">Word with notes</button>
-        <button type="button" class="button small" data-export="csv">Alignment table (CSV)</button>
-        <button type="button" class="button small" data-export="hfml">HFML</button>
-        <button type="button" class="button small" data-export="tei" title="Critical apparatus in TEI XML">TEI XML</button>
-        <button type="button" class="button small" data-export="collatex" title="The whole alignment, for OPEN-be and other collation tools">CollateX JSON (OPEN-be)</button>
+        <h3 class="export-title">Download the result</h3>
+        <div class="export-row">
+          <span class="export-label">For reading</span>
+          <button type="button" class="button small download" data-export="txt"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Plain text<span class="ext">.txt</span></button>
+          <button type="button" class="button small download" data-export="md"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Markdown<span class="ext">.md</span></button>
+          <button type="button" class="button small download" data-export="docx"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Word<span class="ext">.docx</span></button>
+        </div>
+        <div class="export-row">
+          <span class="export-label">For other tools</span>
+          <button type="button" class="button small download" data-export="csv"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Alignment table<span class="ext">.csv</span></button>
+          <button type="button" class="button small download" data-export="hfml" title="OpenPecha's HFML format"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>HFML<span class="ext">.txt</span></button>
+          <button type="button" class="button small download" data-export="tei" title="Critical apparatus in TEI XML"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>TEI XML<span class="ext">.xml</span></button>
+          <button type="button" class="button small download" data-export="collatex" title="The whole alignment, for OPEN-be and other collation tools"><svg class="dl-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>CollateX JSON<span class="ext">.json</span></button>
+        </div>
+        <p class="download-status" id="download-status" role="status"></p>
       </div>
       <div class="result-bar">
         <div class="tabs" role="tablist">
@@ -130,7 +137,7 @@
         <p class="hint" id="diff-hint"></p>
         <div class="table-wrap"><table id="diff-table"></table></div>
       </div>
-      <p class="hint small-print">The downloads always include every difference, spelling and punctuation ones too (they come from Pydurma's serializers).</p>
+      <p class="hint small-print">Word and Markdown follow the “Also show” boxes: with none ticked, they only have notes for the real differences. TEI, CSV, CollateX JSON and HFML always include every difference.</p>
     </section>
     </div>
   </main>
